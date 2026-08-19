@@ -1,0 +1,224 @@
+name: PR Checks
+
+on:
+  pull_request:
+    branches: [ master, main, develop ]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  pr-title:
+    name: Validate PR Title
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check PR title
+        uses: amannn/action-semantic-pull-request@v5
+        with:
+          types: |
+            feat
+            fix
+            docs
+            style
+            refactor
+            perf
+            test
+            ci
+            chore
+          requireScope: false
+          validateSingleCommit: false
+          wip: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  size-check:
+    name: Check PR Size
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: PR Size Check
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+            });
+
+            const additions = data.additions;
+            const deletions = data.deletions;
+            const changedFiles = data.changed_files;
+
+            console.log(`Additions: ${additions}`);
+            console.log(`Deletions: ${deletions}`);
+            console.log(`Changed files: ${changedFiles}`);
+
+            // Warn if PR is too large
+            if (additions > 500) {
+              core.warning(`Large PR: ${additions} additions`);
+            }
+
+            // Fail if PR is way too large
+            if (additions > 1000) {
+              core.setFailed(`PR is too large: ${additions} additions`);
+            }
+
+      - name: Comment PR stats
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+            });
+
+            const comment = `## PR Statistics
+            - **Additions:** ${data.additions}
+            - **Deletions:** ${data.deletions}
+            - **Changed files:** ${data.changed_files}
+            - **Commits:** ${data.commits}
+
+            ${data.additions > 500 ? '⚠️ Large PR - consider breaking into smaller PRs' : '✅ Good PR size'}`;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+  files-changed:
+    name: Check Changed Files
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get changed files
+        id: changed-files
+        uses: tj-actions/changed-files@v40
+
+      - name: List changed files
+        run: |
+          echo "Changed files:"
+          for file in ${{ steps.changed-files.outputs.all_changed_files }}; do
+            echo "  - $file"
+          done
+
+      - name: Check for critical files
+        run: |
+          if echo "${{ steps.changed-files.outputs.all_changed_files }}" | grep -E "requirements\.txt|setup\.py|docker"; then
+            echo "⚠️ Critical dependency files changed - extra review needed"
+          fi
+
+  conflicts:
+    name: Check for Merge Conflicts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
+
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+
+      - name: Check for conflicts
+        run: |
+          if git merge --no-commit --no-ff ${{ github.base_ref }} 2>&1 | grep -q "CONFLICT"; then
+            echo "❌ Merge conflicts detected"
+            exit 1
+          else
+            echo "✅ No merge conflicts"
+          fi
+        continue-on-error: true
+
+  dependencies:
+    name: Check Dependencies
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Check for dependency changes
+        run: |
+          if git diff origin/main HEAD -- requirements.txt | grep -q '^[+-]'; then
+            echo "📦 Dependencies have changed"
+            git diff origin/main HEAD -- requirements.txt
+          fi
+
+      - name: Validate requirements.txt
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt --dry-run
+        continue-on-error: true
+
+  license-check:
+    name: License Compliance
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check licenses
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install and check
+        run: |
+          pip install -r requirements.txt
+          pip install pip-licenses
+          pip-licenses --format=table
+        continue-on-error: true
+
+  summary:
+    name: PR Summary
+    runs-on: ubuntu-latest
+    needs: [pr-title, size-check, files-changed, conflicts, dependencies, license-check]
+    if: always()
+
+    steps:
+      - name: Create summary comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const checks = {
+              'PR Title': '${{ needs.pr-title.result }}',
+              'Size Check': '${{ needs.size-check.result }}',
+              'Files Changed': '${{ needs.files-changed.result }}',
+              'Conflict Check': '${{ needs.conflicts.result }}',
+              'Dependencies': '${{ needs.dependencies.result }}',
+              'License Check': '${{ needs.license-check.result }}'
+            };
+
+            let summary = '## PR Validation Summary\n\n';
+            for (const [check, result] of Object.entries(checks)) {
+              const icon = result === 'success' ? '✅' : result === 'failure' ? '❌' : '⚠️';
+              summary += `${icon} ${check}: ${result}\n`;
+            }
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: summary
+            });
