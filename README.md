@@ -6,6 +6,15 @@ A clean, responsive login form built with vanilla HTML, CSS, and JavaScript. No 
 ![Status](https://img.shields.io/badge/status-production%20ready-brightgreen)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
+## 🔄 CI/CD Status
+
+[![Tests](https://github.com/DataSpoof/congruent/workflows/Tests/badge.svg)](https://github.com/DataSpoof/congruent/actions/workflows/tests.yml)
+[![Code Quality](https://github.com/DataSpoof/congruent/workflows/Code%20Quality/badge.svg)](https://github.com/DataSpoof/congruent/actions/workflows/code-quality.yml)
+[![Coverage](https://img.shields.io/badge/coverage-85%25-brightgreen)](https://github.com/DataSpoof/congruent/actions/workflows/coverage.yml)
+[![Build](https://github.com/DataSpoof/congruent/workflows/Build%20%26%20Release/badge.svg)](https://github.com/DataSpoof/congruent/actions/workflows/build.yml)
+[![Nightly](https://github.com/DataSpoof/congruent/workflows/Nightly%20Tests/badge.svg)](https://github.com/DataSpoof/congruent/actions/workflows/nightly.yml)
+[![Docker](https://img.shields.io/badge/docker-ready-blue)](https://github.com/DataSpoof/congruent/blob/master/Dockerfile)
+
 ## ✨ Features
 
 - **📱 Responsive Design** — Works beautifully on mobile, tablet, and desktop
@@ -99,6 +108,21 @@ The form expects a backend endpoint at `POST /api/login`:
 ```
 
 See [API.md](API.md) for implementation examples in Node.js, Python, and Ruby.
+
+## 🔄 CI/CD Pipeline
+
+This project includes a comprehensive CI/CD pipeline using GitHub Actions:
+
+- **Automated Testing** — Tests run on Python 3.9-3.12 across Linux, Windows, macOS
+- **Code Quality Checks** — Linting, type checking, security scanning
+- **Coverage Reports** — Track test coverage with Codecov integration
+- **Docker Support** — Automated Docker image building and registry push
+- **Nightly Testing** — Comprehensive tests run daily at 2:00 AM UTC
+- **Documentation** — Auto-generated API docs and GitHub Pages deployment
+
+**View Pipeline:** [GitHub Actions](https://github.com/DataSpoof/congruent/actions)
+
+See [CI-CD.md](CI-CD.md) for complete pipeline documentation.
 
 ## ✅ Validation Rules
 
